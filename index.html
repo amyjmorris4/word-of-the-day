@@ -41,59 +41,43 @@ h2{font:600 16px Figtree,system-ui,sans-serif}
 </style>
 <main id="words" aria-live="polite"></main>
 <style>
-#saved{padding:clamp(28px,4vw,52px) max(4vw,16px);max-width:1000px}
-#saved h3{font:700 28px/1.1 Literata,Georgia,serif}
-#msg,#saved>p{margin:8px 0 14px;max-width:60ch}
+#past,#account{padding:clamp(28px,4vw,52px) max(4vw,16px);max-width:1000px}
+#account{padding-bottom:0}
+#past h3,#account h3{font:700 28px/1.1 Literata,Georgia,serif}
+#account p{margin:8px 0 14px;max-width:60ch}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}
+label{display:grid;gap:4px;font-weight:600;font-size:15px;flex:0 1 auto}
+label.grow{flex:1 1 220px}
+input,select{font:400 17px Figtree,system-ui,sans-serif;color:inherit;background:var(--bg);border:1.5px solid color-mix(in srgb,var(--ink) 55%,var(--bg));border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+label.check{display:flex;align-items:center;gap:8px;min-height:44px}
+label.check input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--ink)}
+#count{margin:0 0 10px}
 details{border-top:1.5px solid var(--line)}
-summary{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer;font:700 21px/1.2 Literata,Georgia,serif;list-style:none}
+summary{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-summary i{flex:none;width:18px;height:18px;border-radius:50%}summary small{margin-left:auto;font:400 15px Figtree,system-ui,sans-serif}
+summary i{width:18px;height:18px;border-radius:50%}
+summary b{font:700 21px/1.2 Literata,Georgia,serif;overflow-wrap:break-word}
+summary small{font-size:15px}
+summary span{grid-column:2/-1}
 details div{padding:0 0 18px 30px}details button{margin-top:12px}
+#msg{padding:0 max(4vw,16px) 28px;max-width:70ch}
+[hidden]{display:none!important}
 </style>
-<section id="saved"><h3>Saved words</h3><p id="hint"></p><div id="list"></div></section>
-<p id="msg" role="status" style="padding:0 max(4vw,16px) 28px"></p>
+<section id="account" aria-labelledby="acct">
+<h3 id="acct">Your favorites</h3><p id="who"></p>
+<form id="signin"><label class="grow">Email<input type="email" id="email" autocomplete="email" required></label><button>Email me a sign-in link</button></form>
+<button id="signout" hidden>Sign out</button>
+</section>
+<section id="past"><h3>Past words</h3>
+<form id="filters" role="search">
+<label class="grow">Search<input type="search" id="q" placeholder="Word or meaning"></label>
+<label>Language<select id="lang"><option value="">All</option><option value="en">English</option><option value="hu">Hungarian</option><option value="fr">French</option></select></label>
+<label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label>
+<label class="check"><input type="checkbox" id="fav">Favorites only</label>
+</form>
+<p id="count" role="status"></p><div id="list"></div></section>
+<p id="msg" role="status"></p>
 <script src="words.js"></script>
-<script>
-{
-const L={en:['English','en-CA'],hu:['Hungarian','hu-HU'],fr:['French','fr-CA']},K=Object.keys(L),$=i=>document.getElementById(i);
-const W={};for(const k of K)W[k]=WORDS[k].trim().split('\n').map(r=>{const [w,pos,say,mean,ex,tr]=r.split('|');return{k,w,pos,say,mean,ex,tr}});
-const N=Math.min(...K.map(k=>W[k].length)),DAY=864e5,FIRST=Date.UTC(2026,11,23)/DAY;
-// Whole local calendar days, so the words change at the viewer's own midnight.
-const today=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY};
-let cur=today(),last=cur,saved=[];
-try{saved=JSON.parse(localStorage.getItem('wotd-saved'))||[]}catch{}
-const id=o=>o.k+':'+o.w,find=i=>{const k=i.slice(0,2);return W[k]?.find(o=>id(o)===i)};
-const ex=o=>`<p class="x" lang="${o.k}">${o.ex}</p>${o.tr?`<p>${o.tr}</p>`:''}`;
-function draw(){
-  const t=today(),n=((cur-FIRST)%N+N)%N;
-  $('date').textContent=new Date(cur*DAY).toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
-  $('prev').disabled=cur<=FIRST;$('next').disabled=$('now').disabled=cur>=t;
-  $('words').innerHTML=K.map(k=>{const o=W[k][n],s=saved.includes(id(o));return `<section class="${k}"><div class="in"><h2>${L[k][0]}</h2><p class="w" lang="${k}">${o.w}</p><p>${o.pos}, ${o.say}</p><p class="m">${o.mean}</p>${ex(o)}<div class="b"><button data-say="${id(o)}">Listen</button><button data-save="${id(o)}" aria-pressed="${s}"><span>${s?'Saved':'Save'}</span></button></div></div></section>`}).join('');
-}
-function list(){
-  const a=saved.map(find).filter(Boolean).reverse();
-  $('hint').textContent=a.length?'Try to recall the meaning, then tap a word to check.':'Tap Save on a word and it will wait here for you to practise.';
-  $('list').innerHTML=a.map(o=>`<details><summary><i style="background:var(--${o.k})"></i><span lang="${o.k}">${o.w}</span><small>${L[o.k][0]}</small></summary><div><p><b>${o.mean}</b></p>${ex(o)}<button data-save="${id(o)}">Remove</button></div></details>`).join('');
-}
-function say(o){
-  const s=window.speechSynthesis,c=L[o.k][1];$('msg').textContent='';
-  const vs=s?s.getVoices():[],norm=v=>v.lang.replace('_','-');
-  const v=vs.find(v=>norm(v)===c)||vs.find(v=>v.lang.startsWith(o.k));
-  if(!s||(vs.length&&!v)){$('msg').textContent=`This device has no ${L[o.k][0]} voice installed. You can add one in its text-to-speech settings.`;$('msg').scrollIntoView({block:'nearest'});return}
-  s.cancel();const u=new SpeechSynthesisUtterance(o.w+'. '+o.ex);u.lang=c;if(v)u.voice=v;u.rate=.85;s.speak(u);
-}
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.say)say(find(b.dataset.say));
-  if(b.dataset.save){const i=b.dataset.save;saved=saved.includes(i)?saved.filter(x=>x!==i):[...saved,i];
-    try{localStorage.setItem('wotd-saved',JSON.stringify(saved))}catch{$('msg').textContent='Saved words can\'t be kept in this browser after you close the page.'}
-    draw();list();document.querySelector(`main [data-save="${CSS.escape(i)}"]`)?.focus({preventScroll:true})}
-});
-$('prev').onclick=()=>{cur--;draw()};$('next').onclick=()=>{cur++;draw()};$('now').onclick=()=>{cur=today();draw()};
-const tick=()=>{const t=today();if(t!==last){if(cur===last)cur=t;last=t;draw()}};
-setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
-window.speechSynthesis?.getVoices();
-draw();list();
-}
-</script>
+<script src="supabase.js"></script>
+<script src="app.js"></script>
 </body></html>
